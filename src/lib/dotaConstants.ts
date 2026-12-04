@@ -75,12 +75,14 @@ export function getHeroImageUrl(imgPath?: string): string {
 }
 
 export function formatDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '—';
   const mins = Math.floor(seconds / 60);
   const secs = Math.floor(seconds % 60);
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
 export function formatRelativeDate(unixSeconds: number): string {
+  if (!Number.isFinite(unixSeconds) || unixSeconds <= 0) return '—';
   const diffSec = Math.max(0, Math.floor(Date.now() / 1000) - unixSeconds);
   if (diffSec < 3600) {
     const mins = Math.max(1, Math.floor(diffSec / 60));
