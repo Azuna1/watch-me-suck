@@ -1,5 +1,5 @@
 import { DEFAULT_ACCOUNT_ID } from '../config';
-import type { DashboardBundle, HeroInfo, PlayerHeroStats, PlayerMatch } from '../types/dota';
+import type { DashboardBundle, HeroInfo, ModeDataset, PlayerHeroStats, PlayerMatch } from '../types/dota';
 
 const DEMO_HEROES: HeroInfo[] = [
   { id: 1, name: 'npc_dota_hero_antimage', localized_name: 'Anti-Mage', primary_attr: 'agi', attack_type: 'Melee', roles: ['Carry', 'Escape'], img: '/apps/dota2/images/dota_react/heroes/antimage.png?', icon: '/apps/dota2/images/dota_react/heroes/icons/antimage.png?' },
@@ -14,31 +14,34 @@ const DEMO_HEROES: HeroInfo[] = [
   { id: 86, name: 'npc_dota_hero_rubick', localized_name: 'Rubick', primary_attr: 'int', attack_type: 'Ranged', roles: ['Support', 'Disabler'], img: '/apps/dota2/images/dota_react/heroes/rubick.png?', icon: '/apps/dota2/images/dota_react/heroes/icons/rubick.png?' },
 ];
 
-export function createDemoDashboard(accountId = DEFAULT_ACCOUNT_ID): DashboardBundle {
-  const nowSec = Math.floor(Date.now() / 1000);
-  const heroIds = DEMO_HEROES.map((h) => h.id);
+function buildDemoModeDataset(
+  nowSec: number,
+  heroIds: number[],
+  mode: 'turbo' | 'ranked'
+): ModeDataset {
+  const isTurbo = mode === 'turbo';
   const matches: PlayerMatch[] = Array.from({ length: 40 }, (_, i) => {
-    const heroId = heroIds[(i * 3 + (i % 5)) % heroIds.length];
+    const heroId = heroIds[(i * (isTurbo ? 3 : 2) + (i % 5)) % heroIds.length];
     const isRad = i % 2 === 0;
-    const win = (i * 7 + 3) % 10 < 5 || i < 2;
+    const win = (i * 7 + (isTurbo ? 3 : 1)) % 10 < 5 || i < (isTurbo ? 3 : 1);
     const radiantWin = isRad ? win : !win;
-    const kills = 3 + ((i * 5) % 14);
+    const kills = (isTurbo ? 5 : 3) + ((i * 5) % 14);
     const deaths = 2 + ((i * 3) % 9);
-    const assists = 5 + ((i * 7) % 16);
+    const assists = (isTurbo ? 7 : 5) + ((i * 7) % 16);
     return {
-      match_id: 8050000000 - i * 1371,
+      match_id: (isTurbo ? 8290000000 : 8050000000) - i * 1371,
       player_slot: isRad ? i % 5 : 128 + (i % 5),
       radiant_win: radiantWin,
-      duration: 1500 + ((i * 293) % 2100),
-      game_mode: i % 5 === 0 ? 23 : 22,
-      lobby_type: i % 3 === 0 ? 0 : 7,
+      duration: isTurbo ? 900 + ((i * 157) % 1100) : 1500 + ((i * 293) % 2100),
+      game_mode: isTurbo ? 23 : 22,
+      lobby_type: isTurbo ? 0 : 7,
       hero_id: heroId,
       start_time: nowSec - (i + 1) * 28800,
       kills,
       deaths,
       assists,
-      gold_per_min: 390 + ((i * 47) % 290),
-      xp_per_min: 460 + ((i * 53) % 310),
+      gold_per_min: (isTurbo ? 680 : 390) + ((i * 47) % 290),
+      xp_per_min: (isTurbo ? 760 : 460) + ((i * 53) % 310),
       hero_damage: 14000 + ((i * 1987) % 28000),
       tower_damage: 800 + ((i * 613) % 6200),
       last_hits: 90 + ((i * 29) % 260),
@@ -66,6 +69,20 @@ export function createDemoDashboard(accountId = DEFAULT_ACCOUNT_ID): DashboardBu
   }
 
   const wins = matches.filter((m) => (m.player_slot < 128) === m.radiant_win).length;
+  return {
+    wl: { win: wins, lose: matches.length - wins },
+    matches,
+    heroes: [...heroStatsMap.values()].sort((a, b) => b.games - a.games),
+    peers: [
+      { account_id: 100001, personaname: 'Demo Mate 1', games: 18, win: 11, with_games: 18, with_win: 11, against_games: 0, against_win: 0, last_played: nowSec - 86400 },
+      { account_id: 100002, personaname: 'Demo Mate 2', games: 12, win: 5, with_games: 12, with_win: 5, against_games: 1, against_win: 1, last_played: nowSec - 172800 },
+    ],
+  };
+}
+
+export function createDemoDashboard(accountId = DEFAULT_ACCOUNT_ID): DashboardBundle {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const heroIds = DEMO_HEROES.map((h) => h.id);
   const heroMap: Record<number, HeroInfo> = {};
   for (const h of DEMO_HEROES) {
     heroMap[h.id] = h;
@@ -80,16 +97,13 @@ export function createDemoDashboard(accountId = DEFAULT_ACCOUNT_ID): DashboardBu
         account_id: accountId,
         personaname: `Player #${accountId}`,
       },
-      rank_tier: 43,
+      rank_tier: 71,
+      computed_mmr_turbo: 3995,
     },
-    wl: { win: wins, lose: matches.length - wins },
-    matches,
-    heroes: [...heroStatsMap.values()].sort((a, b) => b.games - a.games),
-    peers: [
-      { account_id: 100001, personaname: 'Demo Mate 1', games: 18, win: 11, with_games: 18, with_win: 11, against_games: 0, against_win: 0, last_played: nowSec - 86400 },
-      { account_id: 100002, personaname: 'Demo Mate 2', games: 12, win: 5, with_games: 12, with_win: 5, against_games: 1, against_win: 1, last_played: nowSec - 172800 },
-    ],
-    totals: [],
+    modes: {
+      turbo: buildDemoModeDataset(nowSec, heroIds, 'turbo'),
+      ranked: buildDemoModeDataset(nowSec, heroIds, 'ranked'),
+    },
     heroMap,
     itemMap: {},
   };

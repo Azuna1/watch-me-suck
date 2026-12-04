@@ -26,7 +26,7 @@ export function MatchHistoryTable({
 }: MatchHistoryTableProps) {
   const [heroQuery, setHeroQuery] = useState('');
   const [resultFilter, setResultFilter] = useState<'all' | 'win' | 'loss'>('all');
-  const [lobbyFilter, setLobbyFilter] = useState<'all' | 'ranked' | 'unranked'>('all');
+  const [sideFilter, setSideFilter] = useState<'all' | 'radiant' | 'dire'>('all');
   const [visibleCount, setVisibleCount] = useState(compact ? 10 : 30);
 
   const filtered = useMemo(() => {
@@ -36,9 +36,9 @@ export function MatchHistoryTable({
       if (resultFilter === 'win' && !won) return false;
       if (resultFilter === 'loss' && won) return false;
 
-      const isRanked = m.lobby_type === 7 || m.lobby_type === 6 || m.lobby_type === 14;
-      if (lobbyFilter === 'ranked' && !isRanked) return false;
-      if (lobbyFilter === 'unranked' && isRanked) return false;
+      const rad = isRadiant(m.player_slot);
+      if (sideFilter === 'radiant' && !rad) return false;
+      if (sideFilter === 'dire' && rad) return false;
 
       if (q) {
         const heroName = heroMap[m.hero_id]?.localized_name.toLowerCase() ?? '';
@@ -50,7 +50,7 @@ export function MatchHistoryTable({
       }
       return true;
     });
-  }, [matches, heroMap, heroQuery, resultFilter, lobbyFilter]);
+  }, [matches, heroMap, heroQuery, resultFilter, sideFilter]);
 
   const displayed = filtered.slice(0, visibleCount);
 
@@ -102,13 +102,13 @@ export function MatchHistoryTable({
             <div className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-300">
               <Filter className="h-3.5 w-3.5 text-slate-400" />
               <select
-                value={lobbyFilter}
-                onChange={(e) => setLobbyFilter(e.target.value as 'all' | 'ranked' | 'unranked')}
+                value={sideFilter}
+                onChange={(e) => setSideFilter(e.target.value as 'all' | 'radiant' | 'dire')}
                 className="bg-transparent text-xs focus:outline-none"
               >
-                <option value="all" className="bg-slate-900">Alle Lobbys</option>
-                <option value="ranked" className="bg-slate-900">Nur Ranked</option>
-                <option value="unranked" className="bg-slate-900">Unranked / Turbo</option>
+                <option value="all" className="bg-slate-900">Alle Seiten</option>
+                <option value="radiant" className="bg-slate-900">Nur Radiant</option>
+                <option value="dire" className="bg-slate-900">Nur Dire</option>
               </select>
             </div>
           </div>

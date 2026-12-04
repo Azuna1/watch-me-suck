@@ -14,6 +14,17 @@ export interface PlayerResponse {
   profile?: PlayerProfile;
   rank_tier?: number | null;
   leaderboard_rank?: number | null;
+  computed_mmr?: number | null;
+  computed_mmr_turbo?: number | null;
+}
+
+export type DashboardMode = 'turbo' | 'ranked';
+
+export interface ModeDataset {
+  wl: WinLoss;
+  matches: PlayerMatch[];
+  heroes: PlayerHeroStats[];
+  peers: PlayerPeer[];
 }
 
 export interface WinLoss {
@@ -139,11 +150,13 @@ export interface DashboardBundle {
   accountId: number;
   source: 'synced' | 'live' | 'demo';
   player: PlayerResponse;
-  wl: WinLoss;
-  matches: PlayerMatch[];
-  heroes: PlayerHeroStats[];
-  peers: PlayerPeer[];
-  totals: PlayerTotal[];
+  modes: Record<DashboardMode, ModeDataset>;
+  // Legacy top-level fields kept optional for backwards compatibility with older dashboard.json
+  wl?: WinLoss;
+  matches?: PlayerMatch[];
+  heroes?: PlayerHeroStats[];
+  peers?: PlayerPeer[];
+  totals?: PlayerTotal[];
   heroMap: Record<number, HeroInfo>;
   itemMap: Record<number, ItemInfo>;
 }

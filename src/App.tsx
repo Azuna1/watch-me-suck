@@ -7,7 +7,9 @@ import {
   Loader2,
   RefreshCw,
   Shield,
+  Trophy,
   Users,
+  Zap,
 } from 'lucide-react';
 import {
   DEFAULT_ACCOUNT_ID,
@@ -21,9 +23,9 @@ import {
   computeWeekdayBuckets,
 } from './lib/analytics';
 import { formatRankTier } from './lib/dotaConstants';
-import { fetchLiveDashboard, fetchSyncedDashboard } from './lib/opendota';
+import { fetchLiveDashboard, fetchSyncedDashboard, getModeDataset } from './lib/opendota';
 import { createDemoDashboard } from './lib/sampleData';
-import type { DashboardBundle, PlayerMatch } from './types/dota';
+import type { DashboardBundle, DashboardMode, PlayerMatch } from './types/dota';
 import { ChartsSection } from './components/ChartsSection';
 import { HeroesTable } from './components/HeroesTable';
 import { MatchDetailModal } from './components/MatchDetailModal';
@@ -40,6 +42,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [mode, setMode] = useState<DashboardMode>('turbo');
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [selectedMatch, setSelectedMatch] = useState<PlayerMatch | null>(null);
 
@@ -111,26 +114,34 @@ export default function App() {
     handleLiveRefresh(parsed);
   };
 
+  const modeData = useMemo(
+    () => (data ? getModeDataset(data, mode) : null),
+    [data, mode]
+  );
+
   const overviewStats = useMemo(
-    () => computeOverviewStats(data?.matches ?? []),
-    [data?.matches]
+    () => computeOverviewStats(modeData?.matches ?? []),
+    [modeData?.matches]
   );
   const rollingTrend = useMemo(
-    () => computeRollingTrend(data?.matches ?? [], 10, 60),
-    [data?.matches]
+    () => computeRollingTrend(modeData?.matches ?? [], 10, 60),
+    [modeData?.matches]
   );
   const durationBuckets = useMemo(
-    () => computeDurationBuckets(data?.matches ?? []),
-    [data?.matches]
+    () => computeDurationBuckets(modeData?.matches ?? [], mode),
+    [modeData?.matches, mode]
   );
   const weekdayBuckets = useMemo(
-    () => computeWeekdayBuckets(data?.matches ?? []),
-    [data?.matches]
+    () => computeWeekdayBuckets(modeData?.matches ?? []),
+    [modeData?.matches]
   );
 
   const profile = data?.player.profile;
   const displayName = profile?.personaname || `Dota 2 Spieler #${accountId}`;
-  const rankLabel = formatRankTier(data?.player.rank_tier, data?.player.leaderboard_rank);
+  const rankLabel =
+    mode === 'turbo' && typeof data?.player.computed_mmr_turbo === 'number'
+      ? `Turbo ~${Math.round(data.player.computed_mmr_turbo)} MMR`
+      : formatRankTier(data?.player.rank_tier, data?.player.leaderboard_rank);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
@@ -247,30 +258,63 @@ export default function App() {
           </div>
         )}
 
-        <nav className="flex flex-wrap gap-2 border-b border-slate-800 pb-3">
-          {[
-            { key: 'overview', label: 'Übersicht', icon: BarChart3 },
-            { key: 'matches', label: `Matches (${data?.matches.length ?? 0})`, icon: History },
-            { key: 'heroes', label: `Heroes (${data?.heroes.length ?? 0})`, icon: Shield },
-            { key: 'peers', label: `Mitspieler (${data?.peers.length ?? 0})`, icon: Users },
-          ].map(({ key, label, icon: Icon }) => (
+        <div className="flex flex-col gap-3 border-b border-slate-800 pb-3 sm:flex-row sm:items-center sm:justify-between">
+          <nav className="flex flex-wrap gap-2">
+            {[
+              { key: 'overview', label: 'Übersicht', icon: BarChart3 },
+              { key: 'matches', label: `Matches (${modeData?.matches.length ?? 0})`, icon: History },
+              { key: 'heroes', label: `Heroes (${modeData?.heroes.length ?? 0})`, icon: Shield },
+              { key: 'peers', label: `Mitspieler (${modeData?.peers.length ?? 0})`, icon: Users },
+            ].map(({ key, label, icon: Icon }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setActiveTab(key as TabKey)}
+                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                  activeTab === key
+                    ? 'bg-rose-600 text-white shadow-sm'
+                    : 'bg-slate-900 text-slate-400 hover:bg-slate-800 hover:text-slate-100'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+              </button>
+            ))}
+          </nav>
+
+          <div
+            role="group"
+            aria-label="Spielmodus wählen"
+            className="inline-flex items-center rounded-lg border border-slate-800 bg-slate-900 p-1"
+          >
             <button
-              key={key}
               type="button"
-              onClick={() => setActiveTab(key as TabKey)}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                activeTab === key
-                  ? 'bg-rose-600 text-white shadow-sm'
-                  : 'bg-slate-900 text-slate-400 hover:bg-slate-800 hover:text-slate-100'
+              onClick={() => setMode('turbo')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                mode === 'turbo'
+                  ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40'
+                  : 'text-slate-400 hover:text-slate-100'
               }`}
             >
-              <Icon className="h-3.5 w-3.5" />
-              {label}
+              <Zap className="h-3.5 w-3.5" />
+              Turbo
             </button>
-          ))}
-        </nav>
+            <button
+              type="button"
+              onClick={() => setMode('ranked')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                mode === 'ranked'
+                  ? 'bg-sky-500/20 text-sky-300 ring-1 ring-sky-500/40'
+                  : 'text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              <Trophy className="h-3.5 w-3.5" />
+              Ranked
+            </button>
+          </div>
+        </div>
 
-        {loading || !data ? (
+        {loading || !data || !modeData ? (
           <div className="flex items-center justify-center gap-3 py-24 text-sm text-slate-400">
             <Loader2 className="h-5 w-5 animate-spin text-rose-500" />
             Lade Dota 2 Statistiken...
@@ -279,14 +323,14 @@ export default function App() {
           <>
             {activeTab === 'overview' && (
               <div className="space-y-6">
-                <OverviewCards stats={overviewStats} allTimeWl={data.wl} />
+                <OverviewCards stats={overviewStats} allTimeWl={modeData.wl} />
                 <ChartsSection
                   trend={rollingTrend}
                   durationBuckets={durationBuckets}
                   weekdayBuckets={weekdayBuckets}
                 />
                 <MatchHistoryTable
-                  matches={data.matches}
+                  matches={modeData.matches}
                   heroMap={data.heroMap}
                   onSelectMatch={setSelectedMatch}
                   compact
@@ -296,17 +340,17 @@ export default function App() {
 
             {activeTab === 'matches' && (
               <MatchHistoryTable
-                matches={data.matches}
+                matches={modeData.matches}
                 heroMap={data.heroMap}
                 onSelectMatch={setSelectedMatch}
               />
             )}
 
             {activeTab === 'heroes' && (
-              <HeroesTable heroes={data.heroes} heroMap={data.heroMap} />
+              <HeroesTable heroes={modeData.heroes} heroMap={data.heroMap} />
             )}
 
-            {activeTab === 'peers' && <PeersTable peers={data.peers} />}
+            {activeTab === 'peers' && <PeersTable peers={modeData.peers} />}
           </>
         )}
       </main>
