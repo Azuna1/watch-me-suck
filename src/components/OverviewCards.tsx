@@ -6,9 +6,10 @@ import type { WinLoss } from '../types/dota';
 interface OverviewCardsProps {
   stats: OverviewStats;
   allTimeWl: WinLoss;
+  rollingDays: number;
 }
 
-export function OverviewCards({ stats, allTimeWl }: OverviewCardsProps) {
+export function OverviewCards({ stats, allTimeWl, rollingDays }: OverviewCardsProps) {
   const allTimeTotal = allTimeWl.win + allTimeWl.lose;
   const allTimeWr = allTimeTotal > 0 ? (allTimeWl.win / allTimeTotal) * 100 : stats.winRate;
 
@@ -16,7 +17,7 @@ export function OverviewCards({ stats, allTimeWl }: OverviewCardsProps) {
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
       <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
         <div className="flex items-center justify-between text-xs font-medium text-slate-400">
-          <span>Gesamt-Winrate</span>
+          <span>Winrate ({rollingDays} Tage)</span>
           <Trophy className="h-4 w-4 text-amber-400" />
         </div>
         <div className="mt-2 flex items-baseline gap-2">

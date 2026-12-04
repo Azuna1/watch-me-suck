@@ -1,4 +1,4 @@
-import { OPENDOTA_API_BASE } from '../config';
+import { DEFAULT_ROLLING_DAYS, OPENDOTA_API_BASE } from '../config';
 import type {
   DashboardBundle,
   DashboardMode,
@@ -79,25 +79,32 @@ export function normalizeItemMap(
 async function fetchModeDataset(
   accountId: number,
   modeFilterQuery: string,
-  matchLimit: number,
+  rollingDays: number,
   projectParams: string
 ): Promise<ModeDataset> {
+  const dateFilter = `${modeFilterQuery}&date=${rollingDays}`;
+  const cutoffSec = Math.floor(Date.now() / 1000) - rollingDays * 86400;
+
   const [wl, matches, heroes, peers] = await Promise.all([
-    fetchJson<WinLoss>(`${OPENDOTA_API_BASE}/players/${accountId}/wl?${modeFilterQuery}`),
+    fetchJson<WinLoss>(`${OPENDOTA_API_BASE}/players/${accountId}/wl?${dateFilter}`),
     fetchJson<PlayerMatch[]>(
-      `${OPENDOTA_API_BASE}/players/${accountId}/matches?${modeFilterQuery}&limit=${matchLimit}&${projectParams}`
+      `${OPENDOTA_API_BASE}/players/${accountId}/matches?${dateFilter}&${projectParams}`
     ),
     fetchJson<PlayerHeroStats[]>(
-      `${OPENDOTA_API_BASE}/players/${accountId}/heroes?${modeFilterQuery}`
+      `${OPENDOTA_API_BASE}/players/${accountId}/heroes?${dateFilter}`
     ),
     fetchJson<PlayerPeer[]>(
-      `${OPENDOTA_API_BASE}/players/${accountId}/peers?${modeFilterQuery}`
+      `${OPENDOTA_API_BASE}/players/${accountId}/peers?${dateFilter}`
     ),
   ]);
 
+  const inWindowMatches = matches
+    .filter((m) => typeof m.start_time !== 'number' || m.start_time >= cutoffSec)
+    .sort((a, b) => (b.start_time ?? 0) - (a.start_time ?? 0));
+
   return {
     wl,
-    matches: matches.sort((a, b) => (b.start_time ?? 0) - (a.start_time ?? 0)),
+    matches: inWindowMatches,
     heroes: heroes.filter((h) => h.games > 0).sort((a, b) => b.games - a.games),
     peers: peers.filter((p) => p.with_games >= 2).slice(0, 40),
   };
@@ -105,7 +112,7 @@ async function fetchModeDataset(
 
 export async function fetchLiveDashboard(
   accountId: number,
-  matchLimit = 250
+  rollingDays = DEFAULT_ROLLING_DAYS
 ): Promise<DashboardBundle> {
   const projectParams = MATCH_PROJECTS.map((p) => `project=${encodeURIComponent(p)}`).join('&');
 
@@ -115,13 +122,14 @@ export async function fetchLiveDashboard(
     fetchJson<Record<string, { id?: number; dname?: string; img?: string; cost?: number }>>(
       `${OPENDOTA_API_BASE}/constants/items`
     ),
-    fetchModeDataset(accountId, 'significant=0&game_mode=23', matchLimit, projectParams),
-    fetchModeDataset(accountId, 'lobby_type=7', matchLimit, projectParams),
+    fetchModeDataset(accountId, 'significant=0&game_mode=23', rollingDays, projectParams),
+    fetchModeDataset(accountId, 'lobby_type=7', rollingDays, projectParams),
   ]);
 
   return {
     syncedAt: new Date().toISOString(),
     accountId,
+    rollingDays,
     source: 'live',
     player,
     modes: { turbo, ranked },

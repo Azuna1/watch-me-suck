@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, Loader2, RefreshCw, X } from 'lucide-react';
-import { DOTABUFF_MATCH_URL, OPENDOTA_MATCH_URL } from '../config';
+import { Loader2, RefreshCw, X } from 'lucide-react';
 import { didPlayerWin, isRadiant } from '../lib/analytics';
 import {
   formatDuration,
@@ -198,7 +197,7 @@ export function MatchDetailModal({
                 {won ? 'Sieg' : 'Niederlage'}
               </span>
               <h2 className="text-base font-bold text-slate-100">
-                Match #{match.match_id}
+                {heroMap[match.hero_id]?.localized_name ?? `Hero #${match.hero_id}`} · Match-Details
               </h2>
             </div>
             <p className="mt-0.5 text-xs text-slate-400">
@@ -208,22 +207,6 @@ export function MatchDetailModal({
           </div>
 
           <div className="flex items-center gap-2">
-            <a
-              href={OPENDOTA_MATCH_URL(match.match_id)}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
-            >
-              OpenDota <ExternalLink className="h-3 w-3" />
-            </a>
-            <a
-              href={DOTABUFF_MATCH_URL(match.match_id)}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
-            >
-              Dotabuff <ExternalLink className="h-3 w-3" />
-            </a>
             <button
               type="button"
               onClick={handleRequestParse}

@@ -1,6 +1,5 @@
 import { ExternalLink, Users } from 'lucide-react';
 import { DOTABUFF_PLAYER_URL, OPENDOTA_PLAYER_URL } from '../config';
-import { formatRelativeDate } from '../lib/dotaConstants';
 import type { PlayerPeer } from '../types/dota';
 
 interface PeersTableProps {
@@ -29,7 +28,6 @@ export function PeersTable({ peers }: PeersTableProps) {
               <th className="px-4 py-3">Spieler</th>
               <th className="px-3 py-3">Zusammen</th>
               <th className="px-3 py-3">Winrate (Team)</th>
-              <th className="px-3 py-3">Zuletzt zusammen</th>
               <th className="px-4 py-3 text-right">Profil</th>
             </tr>
           </thead>
@@ -74,9 +72,6 @@ export function PeersTable({ peers }: PeersTableProps) {
                       {wr.toFixed(1)}%
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 text-slate-400">
-                    {p.last_played ? formatRelativeDate(p.last_played) : '—'}
-                  </td>
                   <td className="px-4 py-2.5 text-right">
                     <div className="inline-flex items-center gap-2">
                       <a
@@ -104,7 +99,7 @@ export function PeersTable({ peers }: PeersTableProps) {
             })}
             {peers.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-10 text-center text-slate-400">
+                <td colSpan={4} className="px-4 py-10 text-center text-slate-400">
                   Keine Mitspieler-Daten vorhanden.
                 </td>
               </tr>
