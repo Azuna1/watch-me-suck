@@ -99,10 +99,10 @@ export function computeOverviewStats(matches: PlayerMatch[]): OverviewStats {
   for (const m of matches) {
     const won = didPlayerWin(m);
     if (won) wins++;
-    totalKills += m.kills;
-    totalDeaths += m.deaths;
-    totalAssists += m.assists;
-    totalDuration += m.duration;
+    totalKills += Number.isFinite(m.kills) ? m.kills : 0;
+    totalDeaths += Number.isFinite(m.deaths) ? m.deaths : 0;
+    totalAssists += Number.isFinite(m.assists) ? m.assists : 0;
+    totalDuration += Number.isFinite(m.duration) ? m.duration : 0;
 
     if (isRadiant(m.player_slot)) {
       radiantGames++;
@@ -175,10 +175,13 @@ export function computeRollingTrend(matches: PlayerMatch[], windowSize = 10, max
     const start = Math.max(0, idx - windowSize + 1);
     const slice = chronological.slice(start, idx + 1);
     const sliceWins = slice.filter(didPlayerWin).length;
-    const dateLabel = new Date(m.start_time * 1000).toLocaleDateString('de-DE', {
-      day: '2-digit',
-      month: '2-digit',
-    });
+    const dateLabel =
+      typeof m.start_time === 'number' && Number.isFinite(m.start_time)
+        ? new Date(m.start_time * 1000).toLocaleDateString('de-DE', {
+            day: '2-digit',
+            month: '2-digit',
+          })
+        : `#${idx + 1}`;
 
     return {
       index: idx + 1,
@@ -186,7 +189,7 @@ export function computeRollingTrend(matches: PlayerMatch[], windowSize = 10, max
       dateLabel,
       win: didPlayerWin(m) ? 1 : 0,
       rollingWinRate: Math.round((sliceWins / slice.length) * 1000) / 10,
-      kda: Math.round(calcKda(m.kills, m.deaths, m.assists) * 100) / 100,
+      kda: Math.round(calcKda(m.kills ?? 0, m.deaths ?? 0, m.assists ?? 0) * 100) / 100,
       gpm: typeof m.gold_per_min === 'number' ? m.gold_per_min : null,
       xpm: typeof m.xp_per_min === 'number' ? m.xp_per_min : null,
     };
@@ -223,8 +226,10 @@ export function computeWeekdayBuckets(matches: PlayerMatch[]): BucketStat[] {
   const buckets = labels.map((label) => ({ label, games: 0, wins: 0 }));
 
   for (const m of matches) {
+    if (typeof m.start_time !== 'number' || !Number.isFinite(m.start_time)) continue;
     const jsDay = new Date(m.start_time * 1000).getDay();
     const idx = jsDay === 0 ? 6 : jsDay - 1;
+    if (!buckets[idx]) continue;
     buckets[idx].games++;
     if (didPlayerWin(m)) buckets[idx].wins++;
   }

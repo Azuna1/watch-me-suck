@@ -13,6 +13,15 @@ import type {
 } from '../types/dota';
 
 const MATCH_PROJECTS = [
+  'hero_id',
+  'start_time',
+  'kills',
+  'deaths',
+  'assists',
+  'average_rank',
+  'leaver_status',
+  'party_size',
+  'version',
   'gold_per_min',
   'xp_per_min',
   'hero_damage',
@@ -93,7 +102,7 @@ export async function fetchLiveDashboard(
     source: 'live',
     player,
     wl,
-    matches: matches.sort((a, b) => b.start_time - a.start_time),
+    matches: matches.sort((a, b) => (b.start_time ?? 0) - (a.start_time ?? 0)),
     heroes: heroes.filter((h) => h.games > 0).sort((a, b) => b.games - a.games),
     peers: peers.filter((p) => p.with_games >= 2).slice(0, 40),
     totals,

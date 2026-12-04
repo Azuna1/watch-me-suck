@@ -86,6 +86,23 @@ describe('analytics', () => {
     const weekdayBuckets = computeWeekdayBuckets(matches);
     expect(weekdayBuckets.reduce((s, b) => s + b.games, 0)).toBe(3);
   });
+
+  it('handles matches with missing optional/projected fields without throwing', () => {
+    const sparseMatch = {
+      match_id: 99,
+      player_slot: 0,
+      radiant_win: true,
+      duration: 1800,
+      game_mode: 22,
+      lobby_type: 0,
+    } as unknown as PlayerMatch;
+
+    const stats = computeOverviewStats([sparseMatch]);
+    expect(stats.totalGames).toBe(1);
+    expect(stats.avgKills).toBe(0);
+    expect(computeWeekdayBuckets([sparseMatch]).reduce((s, b) => s + b.games, 0)).toBe(0);
+    expect(computeRollingTrend([sparseMatch])[0].dateLabel).toBe('#1');
+  });
 });
 
 describe('dotaConstants & normalizers', () => {
