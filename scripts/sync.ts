@@ -24,7 +24,7 @@ async function main() {
   await writeFile(outPath, JSON.stringify(syncedBundle, null, 2), 'utf8');
 
   console.log(
-    `Fertig! ${syncedBundle.matches.length} Matches, ${syncedBundle.heroes.length} Heroes und ${syncedBundle.peers.length} Peers nach ${outPath} geschrieben.`
+    `Fertig! Turbo: ${syncedBundle.modes.turbo.matches.length} Matches / ${syncedBundle.modes.turbo.heroes.length} Heroes | Ranked: ${syncedBundle.modes.ranked.matches.length} Matches / ${syncedBundle.modes.ranked.heroes.length} Heroes nach ${outPath} geschrieben.`
   );
 }
 

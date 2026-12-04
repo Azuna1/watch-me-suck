@@ -1,4 +1,4 @@
-import type { PlayerMatch } from '../types/dota';
+import type { DashboardMode, PlayerMatch } from '../types/dota';
 
 export function isRadiant(playerSlot: number): boolean {
   return playerSlot < 128;
@@ -196,14 +196,26 @@ export function computeRollingTrend(matches: PlayerMatch[], windowSize = 10, max
   });
 }
 
-export function computeDurationBuckets(matches: PlayerMatch[]): BucketStat[] {
-  const buckets = [
-    { label: '< 25 Min.', min: 0, max: 25 * 60, games: 0, wins: 0 },
-    { label: '25–35 Min.', min: 25 * 60, max: 35 * 60, games: 0, wins: 0 },
-    { label: '35–45 Min.', min: 35 * 60, max: 45 * 60, games: 0, wins: 0 },
-    { label: '45–55 Min.', min: 45 * 60, max: 55 * 60, games: 0, wins: 0 },
-    { label: '> 55 Min.', min: 55 * 60, max: Infinity, games: 0, wins: 0 },
-  ];
+export function computeDurationBuckets(
+  matches: PlayerMatch[],
+  mode: DashboardMode = 'ranked'
+): BucketStat[] {
+  const buckets =
+    mode === 'turbo'
+      ? [
+          { label: '< 15 Min.', min: 0, max: 15 * 60, games: 0, wins: 0 },
+          { label: '15–20 Min.', min: 15 * 60, max: 20 * 60, games: 0, wins: 0 },
+          { label: '20–25 Min.', min: 20 * 60, max: 25 * 60, games: 0, wins: 0 },
+          { label: '25–30 Min.', min: 25 * 60, max: 30 * 60, games: 0, wins: 0 },
+          { label: '> 30 Min.', min: 30 * 60, max: Infinity, games: 0, wins: 0 },
+        ]
+      : [
+          { label: '< 25 Min.', min: 0, max: 25 * 60, games: 0, wins: 0 },
+          { label: '25–35 Min.', min: 25 * 60, max: 35 * 60, games: 0, wins: 0 },
+          { label: '35–45 Min.', min: 35 * 60, max: 45 * 60, games: 0, wins: 0 },
+          { label: '45–55 Min.', min: 45 * 60, max: 55 * 60, games: 0, wins: 0 },
+          { label: '> 55 Min.', min: 55 * 60, max: Infinity, games: 0, wins: 0 },
+        ];
 
   for (const m of matches) {
     const bucket = buckets.find((b) => m.duration >= b.min && m.duration < b.max);

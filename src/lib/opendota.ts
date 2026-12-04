@@ -1,14 +1,15 @@
 import { OPENDOTA_API_BASE } from '../config';
 import type {
   DashboardBundle,
+  DashboardMode,
   HeroInfo,
   ItemInfo,
   MatchDetail,
+  ModeDataset,
   PlayerHeroStats,
   PlayerMatch,
   PlayerPeer,
   PlayerResponse,
-  PlayerTotal,
   WinLoss,
 } from '../types/dota';
 
@@ -75,25 +76,47 @@ export function normalizeItemMap(
   return map;
 }
 
+async function fetchModeDataset(
+  accountId: number,
+  modeFilterQuery: string,
+  matchLimit: number,
+  projectParams: string
+): Promise<ModeDataset> {
+  const [wl, matches, heroes, peers] = await Promise.all([
+    fetchJson<WinLoss>(`${OPENDOTA_API_BASE}/players/${accountId}/wl?${modeFilterQuery}`),
+    fetchJson<PlayerMatch[]>(
+      `${OPENDOTA_API_BASE}/players/${accountId}/matches?${modeFilterQuery}&limit=${matchLimit}&${projectParams}`
+    ),
+    fetchJson<PlayerHeroStats[]>(
+      `${OPENDOTA_API_BASE}/players/${accountId}/heroes?${modeFilterQuery}`
+    ),
+    fetchJson<PlayerPeer[]>(
+      `${OPENDOTA_API_BASE}/players/${accountId}/peers?${modeFilterQuery}`
+    ),
+  ]);
+
+  return {
+    wl,
+    matches: matches.sort((a, b) => (b.start_time ?? 0) - (a.start_time ?? 0)),
+    heroes: heroes.filter((h) => h.games > 0).sort((a, b) => b.games - a.games),
+    peers: peers.filter((p) => p.with_games >= 2).slice(0, 40),
+  };
+}
+
 export async function fetchLiveDashboard(
   accountId: number,
   matchLimit = 250
 ): Promise<DashboardBundle> {
   const projectParams = MATCH_PROJECTS.map((p) => `project=${encodeURIComponent(p)}`).join('&');
 
-  const [player, wl, matches, heroes, peers, totals, rawHeroes, rawItems] = await Promise.all([
+  const [player, rawHeroes, rawItems, turbo, ranked] = await Promise.all([
     fetchJson<PlayerResponse>(`${OPENDOTA_API_BASE}/players/${accountId}`),
-    fetchJson<WinLoss>(`${OPENDOTA_API_BASE}/players/${accountId}/wl`),
-    fetchJson<PlayerMatch[]>(
-      `${OPENDOTA_API_BASE}/players/${accountId}/matches?limit=${matchLimit}&${projectParams}`
-    ),
-    fetchJson<PlayerHeroStats[]>(`${OPENDOTA_API_BASE}/players/${accountId}/heroes`),
-    fetchJson<PlayerPeer[]>(`${OPENDOTA_API_BASE}/players/${accountId}/peers`),
-    fetchJson<PlayerTotal[]>(`${OPENDOTA_API_BASE}/players/${accountId}/totals`),
     fetchJson<Record<string, HeroInfo>>(`${OPENDOTA_API_BASE}/constants/heroes`),
     fetchJson<Record<string, { id?: number; dname?: string; img?: string; cost?: number }>>(
       `${OPENDOTA_API_BASE}/constants/items`
     ),
+    fetchModeDataset(accountId, 'significant=0&game_mode=23', matchLimit, projectParams),
+    fetchModeDataset(accountId, 'lobby_type=7', matchLimit, projectParams),
   ]);
 
   return {
@@ -101,13 +124,26 @@ export async function fetchLiveDashboard(
     accountId,
     source: 'live',
     player,
-    wl,
-    matches: matches.sort((a, b) => (b.start_time ?? 0) - (a.start_time ?? 0)),
-    heroes: heroes.filter((h) => h.games > 0).sort((a, b) => b.games - a.games),
-    peers: peers.filter((p) => p.with_games >= 2).slice(0, 40),
-    totals,
+    modes: { turbo, ranked },
     heroMap: normalizeHeroMap(rawHeroes),
     itemMap: normalizeItemMap(rawItems),
+  };
+}
+
+export function getModeDataset(bundle: DashboardBundle, mode: DashboardMode): ModeDataset {
+  if (bundle.modes?.[mode]) {
+    return bundle.modes[mode];
+  }
+  const fallbackMatches = bundle.matches ?? [];
+  const filteredMatches =
+    mode === 'turbo'
+      ? fallbackMatches.filter((m) => m.game_mode === 23)
+      : fallbackMatches.filter((m) => m.lobby_type === 7 || m.lobby_type === 6 || m.lobby_type === 14);
+  return {
+    wl: bundle.wl ?? { win: 0, lose: 0 },
+    matches: filteredMatches,
+    heroes: bundle.heroes ?? [],
+    peers: bundle.peers ?? [],
   };
 }
 
@@ -116,7 +152,7 @@ export async function fetchSyncedDashboard(): Promise<DashboardBundle | null> {
     const res = await fetch(`./data/dashboard.json?t=${Math.floor(Date.now() / 60000)}`);
     if (!res.ok) return null;
     const data = (await res.json()) as DashboardBundle;
-    if (!data || !Array.isArray(data.matches)) return null;
+    if (!data || (!data.modes && !Array.isArray(data.matches))) return null;
     return { ...data, source: 'synced' };
   } catch {
     return null;

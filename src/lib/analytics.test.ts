@@ -78,10 +78,23 @@ describe('analytics', () => {
     expect(trend[1].rollingWinRate).toBe(50);
     expect(trend[2].rollingWinRate).toBe(50);
 
-    const durBuckets = computeDurationBuckets(matches);
+    const durBuckets = computeDurationBuckets(matches, 'ranked');
     expect(durBuckets[0].games).toBe(1); // < 25 min
     expect(durBuckets[2].games).toBe(1); // 35-45 min
     expect(durBuckets[4].games).toBe(1); // > 55 min
+
+    const turboBuckets = computeDurationBuckets(
+      [
+        makeMatch({ match_id: 10, duration: 800 }), // < 15 min
+        makeMatch({ match_id: 11, duration: 1100 }), // 15-20 min
+        makeMatch({ match_id: 12, duration: 1900 }), // > 30 min
+      ],
+      'turbo'
+    );
+    expect(turboBuckets[0].label).toBe('< 15 Min.');
+    expect(turboBuckets[0].games).toBe(1);
+    expect(turboBuckets[1].games).toBe(1);
+    expect(turboBuckets[4].games).toBe(1);
 
     const weekdayBuckets = computeWeekdayBuckets(matches);
     expect(weekdayBuckets.reduce((s, b) => s + b.games, 0)).toBe(3);
