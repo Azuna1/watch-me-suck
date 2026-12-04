@@ -17,10 +17,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,7 +29,7 @@ jobs:
       - name: Sync OpenDota stats
         env:
           DOTA_ACCOUNT_ID: '33478347'
-          DOTA_MATCH_LIMIT: '300'
+          DOTA_ROLLING_DAYS: '365'
         run: npm run sync
         continue-on-error: true
       - run: npm test
@@ -41,5 +38,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
