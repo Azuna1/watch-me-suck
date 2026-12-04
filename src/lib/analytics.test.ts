@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import {
+  calcKda,
+  computeDurationBuckets,
+  computeOverviewStats,
+  computeRollingTrend,
+  computeWeekdayBuckets,
+  didPlayerWin,
+} from './analytics';
+import { formatDuration, formatRankTier } from './dotaConstants';
+import { normalizeHeroMap, normalizeItemMap } from './opendota';
+import type { PlayerMatch } from '../types/dota';
+
+function makeMatch(overrides: Partial<PlayerMatch> = {}): PlayerMatch {
+  return {
+    match_id: 1,
+    player_slot: 0,
+    radiant_win: true,
+    duration: 2100,
+    game_mode: 22,
+    lobby_type: 7,
+    hero_id: 1,
+    start_time: 1700000000,
+    kills: 8,
+    deaths: 4,
+    assists: 12,
+    gold_per_min: 550,
+    xp_per_min: 620,
+    ...overrides,
+  };
+}
+
+describe('analytics', () => {
+  it('detects win/loss for Radiant and Dire slots', () => {
+    expect(didPlayerWin({ player_slot: 0, radiant_win: true })).toBe(true);
+    expect(didPlayerWin({ player_slot: 4, radiant_win: false })).toBe(false);
+    expect(didPlayerWin({ player_slot: 128, radiant_win: false })).toBe(true);
+    expect(didPlayerWin({ player_slot: 132, radiant_win: true })).toBe(false);
+  });
+
+  it('computes KDA without division by zero', () => {
+    expect(calcKda(10, 0, 5)).toBe(15);
+    expect(calcKda(6, 3, 9)).toBe(5);
+  });
+
+  it('computes overview stats, streaks, and side splits', () => {
+    // Newest -> oldest: W, W, L, W
+    const matches: PlayerMatch[] = [
+      makeMatch({ match_id: 4, player_slot: 0, radiant_win: true, kills: 10, deaths: 2, assists: 10 }),
+      makeMatch({ match_id: 3, player_slot: 128, radiant_win: false, kills: 6, deaths: 4, assists: 8 }),
+      makeMatch({ match_id: 2, player_slot: 1, radiant_win: false, kills: 2, deaths: 8, assists: 4 }),
+      makeMatch({ match_id: 1, player_slot: 129, radiant_win: false, kills: 8, deaths: 2, assists: 6 }),
+    ];
+
+    const stats = computeOverviewStats(matches);
+    expect(stats.totalGames).toBe(4);
+    expect(stats.wins).toBe(3);
+    expect(stats.losses).toBe(1);
+    expect(stats.winRate).toBe(75);
+    expect(stats.currentStreak).toEqual({ type: 'win', count: 2 });
+    expect(stats.bestWinStreak).toBe(2);
+    expect(stats.radiant).toEqual({ games: 2, wins: 1, winRate: 50 });
+    expect(stats.dire).toEqual({ games: 2, wins: 2, winRate: 100 });
+    expect(stats.avgGpm).toBe(550);
+  });
+
+  it('computes rolling trend and duration/weekday buckets', () => {
+    const matches = [
+      makeMatch({ match_id: 3, duration: 1200, radiant_win: true, start_time: 1700000000 }),
+      makeMatch({ match_id: 2, duration: 2400, radiant_win: false, start_time: 1700000000 - 86400 }),
+      makeMatch({ match_id: 1, duration: 3600, radiant_win: true, start_time: 1700000000 - 172800 }),
+    ];
+
+    const trend = computeRollingTrend(matches, 2);
+    expect(trend).toHaveLength(3);
+    expect(trend[0].matchId).toBe(1);
+    expect(trend[0].rollingWinRate).toBe(100);
+    expect(trend[1].rollingWinRate).toBe(50);
+    expect(trend[2].rollingWinRate).toBe(50);
+
+    const durBuckets = computeDurationBuckets(matches);
+    expect(durBuckets[0].games).toBe(1); // < 25 min
+    expect(durBuckets[2].games).toBe(1); // 35-45 min
+    expect(durBuckets[4].games).toBe(1); // > 55 min
+
+    const weekdayBuckets = computeWeekdayBuckets(matches);
+    expect(weekdayBuckets.reduce((s, b) => s + b.games, 0)).toBe(3);
+  });
+});
+
+describe('dotaConstants & normalizers', () => {
+  it('formats rank tiers and durations', () => {
+    expect(formatRankTier(43)).toBe('Archon 3');
+    expect(formatRankTier(80, 120)).toBe('Immortal #120');
+    expect(formatRankTier(null)).toBe('Unranked');
+    expect(formatDuration(2105)).toBe('35:05');
+  });
+
+  it('normalizes OpenDota hero and item constant maps', () => {
+    const heroMap = normalizeHeroMap({
+      '1': {
+        id: 1,
+        name: 'npc_dota_hero_antimage',
+        localized_name: 'Anti-Mage',
+        primary_attr: 'agi',
+        attack_type: 'Melee',
+        roles: ['Carry'],
+        img: '/img.png',
+        icon: '/icon.png',
+      },
+    });
+    expect(heroMap[1].localized_name).toBe('Anti-Mage');
+
+    const itemMap = normalizeItemMap({
+      blink: { id: 1, dname: 'Blink Dagger', img: '/blink.png', cost: 2250 },
+    });
+    expect(itemMap[1].dname).toBe('Blink Dagger');
+  });
+});
