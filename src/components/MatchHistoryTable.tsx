@@ -1,10 +1,8 @@
 import { useMemo, useState } from 'react';
-import { ExternalLink, Filter, Search } from 'lucide-react';
-import { DOTABUFF_MATCH_URL, OPENDOTA_MATCH_URL } from '../config';
+import { Filter, Search } from 'lucide-react';
 import { calcKda, didPlayerWin, isRadiant } from '../lib/analytics';
 import {
   formatDuration,
-  formatRelativeDate,
   getGameModeName,
   getLobbyTypeName,
 } from '../lib/dotaConstants';
@@ -43,8 +41,7 @@ export function MatchHistoryTable({
       if (q) {
         const heroName = heroMap[m.hero_id]?.localized_name.toLowerCase() ?? '';
         const modeName = getGameModeName(m.game_mode).toLowerCase();
-        const matchIdStr = String(m.match_id);
-        if (!heroName.includes(q) && !modeName.includes(q) && !matchIdStr.includes(q)) {
+        if (!heroName.includes(q) && !modeName.includes(q)) {
           return false;
         }
       }
@@ -77,7 +74,7 @@ export function MatchHistoryTable({
                   setHeroQuery(e.target.value);
                   setVisibleCount(30);
                 }}
-                placeholder="Hero, Modus oder ID..."
+                placeholder="Hero oder Modus..."
                 className="w-48 rounded-lg border border-slate-700 bg-slate-950 py-1.5 pl-8 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-rose-500 focus:outline-none"
               />
             </div>
@@ -124,9 +121,7 @@ export function MatchHistoryTable({
               <th className="px-3 py-3">Modus</th>
               <th className="px-3 py-3">K / D / A</th>
               <th className="px-3 py-3">GPM / XPM</th>
-              <th className="px-3 py-3">Dauer</th>
-              <th className="px-3 py-3">Gespielt</th>
-              <th className="px-4 py-3 text-right">Links</th>
+              <th className="px-4 py-3 text-right">Dauer</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/60">
@@ -188,43 +183,15 @@ export function MatchHistoryTable({
                       <span className="text-slate-500">—</span>
                     )}
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-slate-300">
+                  <td className="px-4 py-2.5 text-right font-mono text-slate-300">
                     {formatDuration(m.duration)}
-                  </td>
-                  <td className="px-3 py-2.5 text-slate-400">
-                    {formatRelativeDate(m.start_time)}
-                  </td>
-                  <td
-                    className="px-4 py-2.5 text-right"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <div className="inline-flex items-center gap-2">
-                      <a
-                        href={OPENDOTA_MATCH_URL(m.match_id)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-slate-400 hover:text-sky-400"
-                        title="Auf OpenDota öffnen"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                      <a
-                        href={DOTABUFF_MATCH_URL(m.match_id)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-[11px] font-semibold text-slate-400 hover:text-rose-400"
-                        title="Auf Dotabuff öffnen"
-                      >
-                        DB
-                      </a>
-                    </div>
                   </td>
                 </tr>
               );
             })}
             {displayed.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
+                <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
                   Keine Matches für die aktuellen Filter gefunden.
                 </td>
               </tr>

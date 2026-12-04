@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   calcKda,
   computeDurationBuckets,
+  computeHeroTrend,
   computeOverviewStats,
+  computePartyBuckets,
   computeRollingTrend,
   computeWeekdayBuckets,
   didPlayerWin,
@@ -115,6 +117,41 @@ describe('analytics', () => {
     expect(stats.avgKills).toBe(0);
     expect(computeWeekdayBuckets([sparseMatch]).reduce((s, b) => s + b.games, 0)).toBe(0);
     expect(computeRollingTrend([sparseMatch])[0].dateLabel).toBe('#1');
+  });
+
+  it('computes hero learning curve trends and preserves order when timestamps are stripped', () => {
+    // Newest -> oldest: Invoker (74) won last 2 games (high KDA/GPM), lost first 2 games (low KDA/GPM)
+    const matches: PlayerMatch[] = [
+      makeMatch({ match_id: 104, hero_id: 74, radiant_win: true, kills: 14, deaths: 2, assists: 10, gold_per_min: 800, start_time: undefined }),
+      makeMatch({ match_id: 103, hero_id: 74, radiant_win: true, kills: 12, deaths: 2, assists: 8, gold_per_min: 760, start_time: undefined }),
+      makeMatch({ match_id: 102, hero_id: 1, radiant_win: true, start_time: undefined }),
+      makeMatch({ match_id: 101, hero_id: 74, radiant_win: false, kills: 3, deaths: 8, assists: 5, gold_per_min: 500, start_time: undefined }),
+      makeMatch({ match_id: 100, hero_id: 74, radiant_win: false, kills: 2, deaths: 8, assists: 6, gold_per_min: 460, start_time: undefined }),
+    ];
+
+    const invoker = computeHeroTrend(matches, 74);
+    expect(invoker.totalGames).toBe(4);
+    expect(invoker.winRate).toBe(50);
+    expect(invoker.points.map((p) => p.matchId)).toEqual([100, 101, 103, 104]);
+    expect(invoker.points[0].cumulativeWinRate).toBe(0);
+    expect(invoker.points[3].cumulativeWinRate).toBe(50);
+    expect(invoker.earlyVsRecent).not.toBeNull();
+    expect(invoker.earlyVsRecent?.earlyWinRate).toBe(0);
+    expect(invoker.earlyVsRecent?.recentWinRate).toBe(100);
+    expect(invoker.earlyVsRecent?.winRateDelta).toBe(100);
+    expect(invoker.earlyVsRecent?.gpmDelta).toBe(300);
+  });
+
+  it('computes solo vs party winrate buckets', () => {
+    const matches: PlayerMatch[] = [
+      makeMatch({ match_id: 1, party_size: 1, radiant_win: true }),
+      makeMatch({ match_id: 2, party_size: 2, radiant_win: false }),
+      makeMatch({ match_id: 3, party_size: 4, radiant_win: true }),
+    ];
+    const buckets = computePartyBuckets(matches);
+    expect(buckets[0]).toEqual({ label: 'Solo', games: 1, wins: 1, winRate: 100 });
+    expect(buckets[1]).toEqual({ label: '2er Party', games: 1, wins: 0, winRate: 0 });
+    expect(buckets[2]).toEqual({ label: '3er+ Party', games: 1, wins: 1, winRate: 100 });
   });
 });
 

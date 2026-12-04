@@ -169,8 +169,13 @@ export function computeOverviewStats(matches: PlayerMatch[]): OverviewStats {
   };
 }
 
-export function computeRollingTrend(matches: PlayerMatch[], windowSize = 10, maxPoints = 60): RollingTrendPoint[] {
-  const chronological = [...matches].slice(0, maxPoints).reverse();
+export function computeRollingTrend(
+  matches: PlayerMatch[],
+  windowSize = 10,
+  maxPoints?: number
+): RollingTrendPoint[] {
+  const sliced = typeof maxPoints === 'number' ? matches.slice(0, maxPoints) : matches;
+  const chronological = [...sliced].reverse();
   return chronological.map((m, idx) => {
     const start = Math.max(0, idx - windowSize + 1);
     const slice = chronological.slice(start, idx + 1);
@@ -194,6 +199,162 @@ export function computeRollingTrend(matches: PlayerMatch[], windowSize = 10, max
       xpm: typeof m.xp_per_min === 'number' ? m.xp_per_min : null,
     };
   });
+}
+
+export interface HeroTrendPoint {
+  gameNumber: number;
+  matchId: number;
+  dateLabel: string;
+  won: boolean;
+  cumulativeWinRate: number;
+  rollingWinRate: number;
+  kda: number;
+  rollingKda: number;
+  gpm: number | null;
+  xpm: number | null;
+  rollingGpm: number | null;
+  kills: number;
+  deaths: number;
+  assists: number;
+  duration: number;
+}
+
+export interface HeroLearningSplit {
+  earlyGames: number;
+  earlyWinRate: number;
+  earlyKda: number;
+  earlyGpm: number | null;
+  recentGames: number;
+  recentWinRate: number;
+  recentKda: number;
+  recentGpm: number | null;
+  winRateDelta: number;
+  kdaDelta: number;
+  gpmDelta: number | null;
+}
+
+export interface HeroTrendAnalysis {
+  heroId: number;
+  totalGames: number;
+  wins: number;
+  losses: number;
+  winRate: number;
+  avgKills: number;
+  avgDeaths: number;
+  avgAssists: number;
+  avgKda: number;
+  avgGpm: number | null;
+  avgXpm: number | null;
+  avgHeroDamage: number | null;
+  avgDuration: number;
+  currentStreak: { type: 'win' | 'loss'; count: number };
+  bestWinStreak: number;
+  rollingWindow: number;
+  earlyVsRecent: HeroLearningSplit | null;
+  points: HeroTrendPoint[];
+  matches: PlayerMatch[];
+}
+
+export function computeHeroTrend(matches: PlayerMatch[], heroId: number): HeroTrendAnalysis {
+  const heroMatches = matches.filter((m) => m.hero_id === heroId);
+  if (heroMatches.some((m) => typeof m.start_time === 'number' && Number.isFinite(m.start_time))) {
+    heroMatches.sort((a, b) => (b.start_time ?? 0) - (a.start_time ?? 0));
+  }
+
+  const overview = computeOverviewStats(heroMatches);
+  const totalGames = heroMatches.length;
+  const rollingWindow = totalGames === 0 ? 5 : Math.min(10, Math.max(3, Math.round(totalGames / 4)));
+
+  const chronological = [...heroMatches].reverse();
+  let cumulativeWins = 0;
+
+  const points: HeroTrendPoint[] = chronological.map((m, idx) => {
+    const won = didPlayerWin(m);
+    if (won) cumulativeWins++;
+
+    const start = Math.max(0, idx - rollingWindow + 1);
+    const slice = chronological.slice(start, idx + 1);
+    const sliceWins = slice.filter(didPlayerWin).length;
+    const sliceKdaSum = slice.reduce(
+      (sum, item) => sum + calcKda(item.kills ?? 0, item.deaths ?? 0, item.assists ?? 0),
+      0
+    );
+    const rollingGpmVal = averageDefined(slice.map((item) => item.gold_per_min));
+
+    const dateLabel =
+      typeof m.start_time === 'number' && Number.isFinite(m.start_time)
+        ? new Date(m.start_time * 1000).toLocaleDateString('de-DE', {
+            day: '2-digit',
+            month: '2-digit',
+          })
+        : `#${idx + 1}`;
+
+    return {
+      gameNumber: idx + 1,
+      matchId: m.match_id,
+      dateLabel,
+      won,
+      cumulativeWinRate: Math.round((cumulativeWins / (idx + 1)) * 1000) / 10,
+      rollingWinRate: Math.round((sliceWins / slice.length) * 1000) / 10,
+      kda: Math.round(calcKda(m.kills ?? 0, m.deaths ?? 0, m.assists ?? 0) * 100) / 100,
+      rollingKda: Math.round((sliceKdaSum / slice.length) * 100) / 100,
+      gpm: typeof m.gold_per_min === 'number' ? m.gold_per_min : null,
+      xpm: typeof m.xp_per_min === 'number' ? m.xp_per_min : null,
+      rollingGpm: rollingGpmVal !== null ? Math.round(rollingGpmVal) : null,
+      kills: m.kills ?? 0,
+      deaths: m.deaths ?? 0,
+      assists: m.assists ?? 0,
+      duration: m.duration ?? 0,
+    };
+  });
+
+  let earlyVsRecent: HeroLearningSplit | null = null;
+  if (totalGames >= 4) {
+    const mid = Math.floor(totalGames / 2);
+    const earlySlice = chronological.slice(0, mid);
+    const recentSlice = chronological.slice(mid);
+    const earlyStats = computeOverviewStats(earlySlice);
+    const recentStats = computeOverviewStats(recentSlice);
+
+    earlyVsRecent = {
+      earlyGames: earlyStats.totalGames,
+      earlyWinRate: Math.round(earlyStats.winRate * 10) / 10,
+      earlyKda: Math.round(earlyStats.avgKda * 100) / 100,
+      earlyGpm: earlyStats.avgGpm !== null ? Math.round(earlyStats.avgGpm) : null,
+      recentGames: recentStats.totalGames,
+      recentWinRate: Math.round(recentStats.winRate * 10) / 10,
+      recentKda: Math.round(recentStats.avgKda * 100) / 100,
+      recentGpm: recentStats.avgGpm !== null ? Math.round(recentStats.avgGpm) : null,
+      winRateDelta: Math.round((recentStats.winRate - earlyStats.winRate) * 10) / 10,
+      kdaDelta: Math.round((recentStats.avgKda - earlyStats.avgKda) * 100) / 100,
+      gpmDelta:
+        earlyStats.avgGpm !== null && recentStats.avgGpm !== null
+          ? Math.round(recentStats.avgGpm - earlyStats.avgGpm)
+          : null,
+    };
+  }
+
+  return {
+    heroId,
+    totalGames: overview.totalGames,
+    wins: overview.wins,
+    losses: overview.losses,
+    winRate: overview.winRate,
+    avgKills: overview.avgKills,
+    avgDeaths: overview.avgDeaths,
+    avgAssists: overview.avgAssists,
+    avgKda: overview.avgKda,
+    avgGpm: overview.avgGpm,
+    avgXpm: overview.avgXpm,
+    avgHeroDamage: overview.avgHeroDamage,
+    avgDuration: overview.avgDuration,
+    currentStreak: overview.currentStreak,
+    bestWinStreak: overview.bestWinStreak,
+    rollingWindow,
+    earlyVsRecent,
+    points,
+    matches: heroMatches,
+  };
 }
 
 export function computeDurationBuckets(
@@ -223,6 +384,28 @@ export function computeDurationBuckets(
       bucket.games++;
       if (didPlayerWin(m)) bucket.wins++;
     }
+  }
+
+  return buckets.map((b) => ({
+    label: b.label,
+    games: b.games,
+    wins: b.wins,
+    winRate: b.games > 0 ? Math.round((b.wins / b.games) * 1000) / 10 : 0,
+  }));
+}
+
+export function computePartyBuckets(matches: PlayerMatch[]): BucketStat[] {
+  const buckets = [
+    { label: 'Solo', games: 0, wins: 0 },
+    { label: '2er Party', games: 0, wins: 0 },
+    { label: '3er+ Party', games: 0, wins: 0 },
+  ];
+
+  for (const m of matches) {
+    const size = typeof m.party_size === 'number' && m.party_size > 0 ? m.party_size : 1;
+    const idx = size === 1 ? 0 : size === 2 ? 1 : 2;
+    buckets[idx].games++;
+    if (didPlayerWin(m)) buckets[idx].wins++;
   }
 
   return buckets.map((b) => ({

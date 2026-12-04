@@ -13,14 +13,15 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_ACCOUNT_ID,
+  DEFAULT_ROLLING_DAYS,
   DOTABUFF_PLAYER_URL,
   OPENDOTA_PLAYER_URL,
 } from './config';
 import {
   computeDurationBuckets,
   computeOverviewStats,
+  computePartyBuckets,
   computeRollingTrend,
-  computeWeekdayBuckets,
 } from './lib/analytics';
 import { formatRankTier } from './lib/dotaConstants';
 import { fetchLiveDashboard, fetchSyncedDashboard, getModeDataset } from './lib/opendota';
@@ -28,6 +29,7 @@ import { createDemoDashboard } from './lib/sampleData';
 import type { DashboardBundle, DashboardMode, PlayerMatch } from './types/dota';
 import { ChartsSection } from './components/ChartsSection';
 import { HeroesTable } from './components/HeroesTable';
+import { HeroTrendPanel } from './components/HeroTrendPanel';
 import { MatchDetailModal } from './components/MatchDetailModal';
 import { MatchHistoryTable } from './components/MatchHistoryTable';
 import { OverviewCards } from './components/OverviewCards';
@@ -44,6 +46,7 @@ export default function App() {
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [mode, setMode] = useState<DashboardMode>('turbo');
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
+  const [selectedHeroId, setSelectedHeroId] = useState<number | null>(null);
   const [selectedMatch, setSelectedMatch] = useState<PlayerMatch | null>(null);
 
   useEffect(() => {
@@ -119,20 +122,22 @@ export default function App() {
     [data, mode]
   );
 
+  const rollingDays = data?.rollingDays ?? DEFAULT_ROLLING_DAYS;
+
   const overviewStats = useMemo(
     () => computeOverviewStats(modeData?.matches ?? []),
     [modeData?.matches]
   );
   const rollingTrend = useMemo(
-    () => computeRollingTrend(modeData?.matches ?? [], 10, 60),
+    () => computeRollingTrend(modeData?.matches ?? [], 10),
     [modeData?.matches]
   );
   const durationBuckets = useMemo(
     () => computeDurationBuckets(modeData?.matches ?? [], mode),
     [modeData?.matches, mode]
   );
-  const weekdayBuckets = useMemo(
-    () => computeWeekdayBuckets(modeData?.matches ?? []),
+  const partyBuckets = useMemo(
+    () => computePartyBuckets(modeData?.matches ?? []),
     [modeData?.matches]
   );
 
@@ -189,6 +194,7 @@ export default function App() {
 
               <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-400">
                 <span>Account-ID: {accountId}</span>
+                <span>Zeitraum: {rollingDays} Tage</span>
                 {data?.syncedAt && (
                   <span>
                     Stand:{' '}
@@ -323,11 +329,16 @@ export default function App() {
           <>
             {activeTab === 'overview' && (
               <div className="space-y-6">
-                <OverviewCards stats={overviewStats} allTimeWl={modeData.wl} />
+                <OverviewCards
+                  stats={overviewStats}
+                  allTimeWl={modeData.wl}
+                  rollingDays={rollingDays}
+                />
                 <ChartsSection
                   trend={rollingTrend}
                   durationBuckets={durationBuckets}
-                  weekdayBuckets={weekdayBuckets}
+                  partyBuckets={partyBuckets}
+                  rollingDays={rollingDays}
                 />
                 <MatchHistoryTable
                   matches={modeData.matches}
@@ -347,7 +358,27 @@ export default function App() {
             )}
 
             {activeTab === 'heroes' && (
-              <HeroesTable heroes={modeData.heroes} heroMap={data.heroMap} />
+              <div className="space-y-6">
+                <HeroTrendPanel
+                  heroes={modeData.heroes}
+                  matches={modeData.matches}
+                  heroMap={data.heroMap}
+                  selectedHeroId={selectedHeroId}
+                  onSelectHero={setSelectedHeroId}
+                  onSelectMatch={setSelectedMatch}
+                  rollingDays={rollingDays}
+                />
+                <HeroesTable
+                  heroes={modeData.heroes}
+                  matches={modeData.matches}
+                  heroMap={data.heroMap}
+                  selectedHeroId={selectedHeroId}
+                  onSelectHero={(heroId) => {
+                    setSelectedHeroId(heroId);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                />
+              </div>
             )}
 
             {activeTab === 'peers' && <PeersTable peers={modeData.peers} />}

@@ -40,7 +40,7 @@ export interface PlayerMatch {
   game_mode: number;
   lobby_type: number;
   hero_id: number;
-  start_time: number;
+  start_time?: number;
   version?: number | null;
   kills: number;
   deaths: number;
@@ -59,7 +59,7 @@ export interface PlayerMatch {
 
 export interface PlayerHeroStats {
   hero_id: number;
-  last_played: number;
+  last_played?: number;
   games: number;
   win: number;
   with_games: number;
@@ -70,7 +70,7 @@ export interface PlayerHeroStats {
 
 export interface PlayerPeer {
   account_id: number;
-  last_played: number;
+  last_played?: number;
   win: number;
   games: number;
   with_win: number;
@@ -148,6 +148,7 @@ export interface MatchDetail {
 export interface DashboardBundle {
   syncedAt: string;
   accountId: number;
+  rollingDays?: number;
   source: 'synced' | 'live' | 'demo';
   player: PlayerResponse;
   modes: Record<DashboardMode, ModeDataset>;

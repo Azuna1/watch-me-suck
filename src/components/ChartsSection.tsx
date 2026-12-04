@@ -18,13 +18,15 @@ import type { BucketStat, RollingTrendPoint } from '../lib/analytics';
 interface ChartsSectionProps {
   trend: RollingTrendPoint[];
   durationBuckets: BucketStat[];
-  weekdayBuckets: BucketStat[];
+  partyBuckets: BucketStat[];
+  rollingDays: number;
 }
 
 export function ChartsSection({
   trend,
   durationBuckets,
-  weekdayBuckets,
+  partyBuckets,
+  rollingDays,
 }: ChartsSectionProps) {
   const hasGpm = trend.some((p) => p.gpm !== null);
 
@@ -36,7 +38,7 @@ export function ChartsSection({
             Formkurve (Rollierende 10-Spiele-Winrate)
           </h3>
           <p className="text-xs text-slate-400">
-            Letzte {trend.length} Spiele in chronologischer Reihenfolge
+            Alle {trend.length} Spiele der letzten {rollingDays} Tage in chronologischer Reihenfolge
           </p>
         </div>
         <div className="h-60 w-full">
@@ -49,7 +51,13 @@ export function ChartsSection({
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-              <XAxis dataKey="dateLabel" stroke="#64748b" fontSize={11} minTickGap={24} />
+              <XAxis
+                dataKey="index"
+                stroke="#64748b"
+                fontSize={11}
+                minTickGap={24}
+                tickFormatter={(v) => `#${v}`}
+              />
               <YAxis domain={[0, 100]} stroke="#64748b" fontSize={11} unit="%" />
               <Tooltip
                 contentStyle={{
@@ -58,6 +66,7 @@ export function ChartsSection({
                   borderRadius: '8px',
                   fontSize: '12px',
                 }}
+                labelFormatter={(label) => `Spiel #${label}`}
                 formatter={(value: number) => [`${value.toFixed(1)}%`, 'Winrate (10er)']}
               />
               <ReferenceLine y={50} stroke="#64748b" strokeDasharray="4 4" />
@@ -89,7 +98,13 @@ export function ChartsSection({
             {hasGpm ? (
               <LineChart data={trend} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="dateLabel" stroke="#64748b" fontSize={11} minTickGap={24} />
+                <XAxis
+                  dataKey="index"
+                  stroke="#64748b"
+                  fontSize={11}
+                  minTickGap={24}
+                  tickFormatter={(v) => `#${v}`}
+                />
                 <YAxis stroke="#64748b" fontSize={11} />
                 <Tooltip
                   contentStyle={{
@@ -98,6 +113,7 @@ export function ChartsSection({
                     borderRadius: '8px',
                     fontSize: '12px',
                   }}
+                  labelFormatter={(label) => `Spiel #${label}`}
                 />
                 <Line
                   type="monotone"
@@ -121,7 +137,13 @@ export function ChartsSection({
             ) : (
               <LineChart data={trend} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="dateLabel" stroke="#64748b" fontSize={11} minTickGap={24} />
+                <XAxis
+                  dataKey="index"
+                  stroke="#64748b"
+                  fontSize={11}
+                  minTickGap={24}
+                  tickFormatter={(v) => `#${v}`}
+                />
                 <YAxis stroke="#64748b" fontSize={11} />
                 <Tooltip
                   contentStyle={{
@@ -130,6 +152,7 @@ export function ChartsSection({
                     borderRadius: '8px',
                     fontSize: '12px',
                   }}
+                  labelFormatter={(label) => `Spiel #${label}`}
                 />
                 <Line
                   type="monotone"
@@ -184,12 +207,12 @@ export function ChartsSection({
 
       <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
         <div className="mb-4">
-          <h3 className="text-sm font-semibold text-slate-100">Winrate nach Wochentag</h3>
-          <p className="text-xs text-slate-400">Wann laufen deine Games am besten?</p>
+          <h3 className="text-sm font-semibold text-slate-100">Winrate nach Gruppengröße</h3>
+          <p className="text-xs text-slate-400">Solo vs. Party Performance</p>
         </div>
         <div className="h-56 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={weekdayBuckets} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+            <BarChart data={partyBuckets} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
               <XAxis dataKey="label" stroke="#64748b" fontSize={11} />
               <YAxis domain={[0, 100]} stroke="#64748b" fontSize={11} unit="%" />
@@ -207,7 +230,7 @@ export function ChartsSection({
               />
               <ReferenceLine y={50} stroke="#64748b" strokeDasharray="4 4" />
               <Bar dataKey="winRate" radius={[6, 6, 0, 0]}>
-                {weekdayBuckets.map((b) => (
+                {partyBuckets.map((b) => (
                   <Cell
                     key={b.label}
                     fill={b.games === 0 ? '#334155' : b.winRate >= 50 ? '#38bdf8' : '#f43f5e'}
